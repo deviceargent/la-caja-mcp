@@ -1,0 +1,41 @@
+name: bench-debate
+
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: "Sesiones por brazo"
+        default: "4"
+      llm:
+        description: "Motor de textos"
+        default: "eco"
+        type: choice
+        options: [eco, openrouter]
+  pull_request:
+    paths: ["experiments/bench_debate.py", "experiments/preregistro_debate.md"]
+
+jobs:
+  correr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar
+        run: |
+          pip install -e .
+          pip install openai
+      - name: Smoke eco siempre
+        run: python experiments/bench_debate.py --n 2 --brazo ambos --llm eco
+      - name: Run real si se pidió
+        if: github.event_name == 'workflow_dispatch' && inputs.llm == 'openrouter'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python experiments/bench_debate.py --n ${{ inputs.n }} --brazo ambos --llm openrouter
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-debate-resultados
+          path: experiments/results/
